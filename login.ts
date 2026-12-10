@@ -13,7 +13,17 @@ export const storage = new SafeFileStorage(STORAGE_FILE); // 不用 linejs 的 F
 // 但 LINE 現在對 /enc 一律回空的 404（2026-11-20 實測，跟不存在的路徑一樣）。症狀是 QR 掃完
 // getProfile 就 404，noop 也 404。關掉只是少一層 AES 外殼，傳輸仍是 HTTPS，E2EE 不受影響。
 // 3.6.5 預設仍是 "auto"，升版也要留著。
-const init = { device: "ANDROIDSECONDARY", storage, legy: { encrypted: false } } as const; // 次要裝置登入，手機維持主裝置
+// linejs 預設用自己建的 undici Agent，不走 env proxy（HTTP_PROXY/HTTPS_PROXY），
+// 在這台機器上會直連 legy.line-apps.com，被出口防火牆擋下、TLS 握手報
+// wrong version number。改用 globalThis.fetch：Node 24 會讀 env proxy
+//（NODE_USE_ENV_PROXY=1），走 hatch-egress-proxy 就連得到 LINE。
+// 2026-12-10 實測：不加這行 withQrCode 直接 fetch failed；加了就能拿到 QR URL。
+const init = {
+  device: "ANDROIDSECONDARY",
+  storage,
+  legy: { encrypted: false },
+  fetch: (info: any, init2: any) => globalThis.fetch(info, init2),
+} as const; // 次要裝置登入，手機維持主裝置
 
 /**
  * QR 與 PIN 要交給呼叫端 —— daemon 沒有終端機可印，得把它們寫進 state 給 UI。
