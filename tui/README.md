@@ -125,6 +125,7 @@ n／Ctrl-N    打開下一個有未讀的聊天室（收合的分區也找，會
 Ctrl-G       貼圖選單：第一頁是最近用過的，後面每頁是你擁有的一組貼圖（Tab 換一組），方向鍵選、Enter 送出
 Ctrl-B       清單：展開 → 只有名稱 → 隱藏（對話最大化）
 Ctrl-Y       換主題（見下面）
+Ctrl-O       手機通知開／關：enil 在線時手機要不要響（帳號設定 notificationDisabledWithSub，存在 LINE 伺服器）
 c／Ctrl-T    分類（見下面）
 g            往前載入更舊的訊息（輸入框空的時候）
 r            重整聊天室清單

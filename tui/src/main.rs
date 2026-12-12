@@ -613,6 +613,22 @@ impl App {
         self.sort_sections();
     }
 
+    /// 切換「enil 在線時手機要不要通知」（帳號設定 notificationDisabledWithSub，存在 LINE 伺服器）。
+    /// 先問伺服器現在的值再反過來 —— 手機或別台也可能改過，不能靠本地記的。
+    fn toggle_phone_notify(&mut self) {
+        let disabled = |v: &Value| v.get("notificationDisabledWithSub").and_then(Value::as_bool);
+        let result = client::settings().and_then(|s| {
+            let now = disabled(&s).ok_or("讀不到 notificationDisabledWithSub")?;
+            client::set_notify_with_sub(!now)
+        });
+        self.status = match result.as_ref().map(disabled) {
+            Ok(Some(false)) => "手機通知：開（enil 在線時手機照樣響）".into(),
+            Ok(Some(true)) => "手機通知：關（enil 在線時手機不響）".into(),
+            Ok(None) => "手機通知：改了，但讀不回結果".into(),
+            Err(e) => format!("手機通知切換失敗：{e}"),
+        };
+    }
+
     /// 主迴圈每一輪呼叫：游標停在一個還沒預覽的聊天室上就抓它的訊息。
     ///
     /// 兩種情況：沒開聊天室（訊息直接放進 msgs），或開著聊天室但在預覽別的（peeking ——
@@ -2855,6 +2871,7 @@ fn draw_overlays(f: &mut Frame, app: &mut App) {
             ("任何時候", &[
                 ("Ctrl-B", "清單：展開 → 只有名稱 → 隱藏"),
                 ("Ctrl-Y", "換主題（Omarchy、終端機、內建、自訂）"),
+                ("Ctrl-O", "手機通知開／關（enil 在線時手機要不要響）"),
                 ("? 或 F1", "這個說明（聊天時 ? 是字，用 F1）；j/k 捲動"),
                 ("Ctrl-C", "離開"),
             ]),
@@ -3766,6 +3783,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('p') {
             app.toggle_vip();
+            continue;
+        }
+        if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('o') {
+            app.toggle_phone_notify();
             continue;
         }
         // 預覽別的聊天室時：只認移動、進入、回去。打字、貼上、附檔、送出都屬於開著的那個，

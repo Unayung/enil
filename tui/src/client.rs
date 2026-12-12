@@ -125,3 +125,13 @@ pub fn contacts() -> Result<Value, String> {
 pub fn members(chat: &str) -> Result<Value, String> {
     request(json!({ "cmd": "members", "chat": chat }))
 }
+
+/// 帳號設定（唯讀）。notificationDisabledWithSub 為 true 時，enil 在線手機就不通知。
+pub fn settings() -> Result<Value, String> {
+    request(json!({ "cmd": "settings" }))
+}
+
+/// 設 notificationDisabledWithSub，回傳 { notificationDisabledWithSub }（daemon 寫完重讀的實際值）。
+pub fn set_notify_with_sub(disabled: bool) -> Result<Value, String> {
+    request(json!({ "cmd": "setNotifyWithSub", "value": disabled }))
+}
