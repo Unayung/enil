@@ -10,6 +10,7 @@
 mod archive;
 mod categories;
 mod client;
+mod kitty_direct;
 mod model;
 mod theme;
 
@@ -2916,6 +2917,7 @@ fn draw_overlays(f: &mut Frame, app: &mut App) {
 
 fn restore_terminal() -> std::io::Result<()> {
     set_pointer("text"); // 還給終端機平常的 I-beam
+    kitty_direct::clear_all();
     disable_raw_mode()?;
     execute!(
         stdout(),
@@ -3018,7 +3020,9 @@ fn login_screen(
                 };
                 f.render_stateful_widget(StatefulImage::default().resize(scale), spot, image);
             }
+            kitty_direct::rewrite(f.buffer_mut());
         })?;
+        kitty_direct::flush();
 
         if !event::poll(Duration::from_millis(200))? {
             continue;
@@ -3151,11 +3155,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ENIL_TUI_HALFBLOCKS=1 可略過查詢：某些終端機（或 pty 測試環境）沒有回應者，
     // 查詢會把輸入狀態弄壞。
     let skip_query = std::env::var("ENIL_TUI_HALFBLOCKS").is_ok();
-    let picker = if !skip_query && std::io::stdin().is_terminal() {
+    let mut picker = if !skip_query && std::io::stdin().is_terminal() {
         Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks())
     } else {
         Picker::halfblocks()
     };
+    // ENIL_TUI_PROTOCOL=sixel|iterm2|kitty|halfblocks 強制指定：偵測只認得 kitty，
+    // sixel 靠 DA1、iterm2 靠 TERM_PROGRAM 白名單，新終端機常常兩個都漏。
+    if let Ok(p) = std::env::var("ENIL_TUI_PROTOCOL") {
+        use ratatui_image::picker::ProtocolType;
+        match p.to_ascii_lowercase().as_str() {
+            "sixel" => picker.set_protocol_type(ProtocolType::Sixel),
+            "iterm2" => picker.set_protocol_type(ProtocolType::Iterm2),
+            "kitty" => picker.set_protocol_type(ProtocolType::Kitty),
+            "halfblocks" => picker.set_protocol_type(ProtocolType::Halfblocks),
+            _ => {}
+        }
+    }
+    // rex 認得 kitty graphics，但不認得 ratatui-image 用的 unicode placeholder（畫出來是
+    // 一整片豆腐）。直接放置它認得，所以每幀把 placeholder 改寫成直接放置，見 kitty_direct.rs。
+    if picker.protocol_type() == ratatui_image::picker::ProtocolType::Kitty
+        && std::env::var("TERM_PROGRAM").is_ok_and(|t| t == "rex")
+    {
+        let fs = picker.font_size();
+        kitty_direct::enable((fs.width, fs.height));
+    }
 
     enable_raw_mode()?;
     // BracketedPaste：貼上的整段文字變成一個事件。沒開的話貼多行會被當成一個個按鍵，
@@ -3279,7 +3303,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut last_session = Instant::now();
     let mut hand = false; // 指標現在是不是手指，只在變的時候才送序列
     let res = loop {
-        term.draw(|f| draw(f, &mut app))?;
+        term.draw(|f| {
+            draw(f, &mut app);
+            kitty_direct::rewrite(f.buffer_mut());
+        })?;
+        kitty_direct::flush();
 
         while let Ok(u) = rx.try_recv() {
             app.apply(u);
