@@ -33,4 +33,10 @@ if ! command -v npx >/dev/null; then
   exit 1
 fi
 
+# qrencode 之類的外部指令：node 從 nvm／mise 找到時，上面不會加 Homebrew 的目錄，
+# daemon 就找不到 brew 裝的 qrencode（issue #1）。跟 node 分開，有就補上。
+for d in /opt/homebrew/bin /usr/local/bin; do
+  [ -d "$d" ] && case ":$PATH:" in *":$d:"*) ;; *) PATH="$PATH:$d" ;; esac
+done
+
 exec npx tsx daemon.ts

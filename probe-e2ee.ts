@@ -2,13 +2,12 @@
 // 只變「信封怎麼拆」的參數，密碼學本身直接用 linejs 的 V1/V2 函式。
 // 跑：npx tsx probe-e2ee.ts
 import { BaseClient } from "@evex/linejs/base";
-import { FileStorage } from "@evex/linejs/storage";
-import { keepAuthToken, login } from "./login.js";
+import { init, keepAuthToken, login } from "./login.js";
 import { existsSync, readFileSync } from "node:fs";
 import { STORAGE_FILE, daemonAlive } from "./paths.js";
 
-const storage = new FileStorage(STORAGE_FILE);
-const base = new BaseClient({ device: "ANDROIDSECONDARY", storage });
+// 跟 daemon 同一份 init：不走 LEGY /enc、用全域 fetch，否則這裡會照樣 404（issue #1）。
+const base = new BaseClient(init);
 const e2ee = base.e2ee as any;
 
 const raw = JSON.parse(readFileSync(STORAGE_FILE, "utf-8")) as Record<string, string>;

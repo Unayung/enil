@@ -18,7 +18,7 @@ export const storage = new SafeFileStorage(STORAGE_FILE); // 不用 linejs 的 F
 // wrong version number。改用 globalThis.fetch：Node 24 會讀 env proxy
 //（NODE_USE_ENV_PROXY=1），走 hatch-egress-proxy 就連得到 LINE。
 // 2026-12-10 實測：不加這行 withQrCode 直接 fetch failed；加了就能拿到 QR URL。
-const init = {
+export const init = {
   device: "ANDROIDSECONDARY",
   storage,
   legy: { encrypted: false },
@@ -118,6 +118,9 @@ async function qrLogin(handlers: LoginHandlers): Promise<Client> {
   };
 
   await lp.withQrCode({});
+  // 掃完 QR 舊 token 就被登出了。新的要在 ready() 之前存：ready() 失敗的話，磁碟上會留著
+  // 已登出的舊 token，之後每次重啟都 NOT_AUTHORIZED_DEVICE，只能再掃一次（issue #2）。
+  await storage.set(AUTH_TOKEN, base.authToken as never);
   await lp.ready();
   const client = new Client(base);
 
